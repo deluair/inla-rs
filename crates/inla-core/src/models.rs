@@ -56,8 +56,8 @@ pub fn rw2(n: usize, precision: f64, level: f64, slope: f64) -> Result<Precision
     Ok(q)
 }
 pub fn kronecker(time: &Precision, space: &Precision) -> Result<Precision> {
-    if !space.constraints.is_empty() {
-        return Err("Kronecker requires unconstrained space");
+    if !space.constraints.is_empty() && !time.constraints.is_empty() {
+        return Err("at most one Kronecker factor may be constrained");
     }
     let n = space.dimension();
     let size = n
@@ -77,6 +77,14 @@ pub fn kronecker(time: &Precision, space: &Precision) -> Result<Precision> {
         }
     }
     let mut q = Precision::new(size, entries)?;
+    for c in &space.constraints {
+        for t in 0..time.dimension() {
+            q.constraints.push(Constraint {
+                pin: t * n + c.pin,
+                terms: c.terms.iter().map(|&(i, a)| (t * n + i, a)).collect(),
+            });
+        }
+    }
     for c in &time.constraints {
         for j in 0..n {
             q.constraints.push(Constraint {
@@ -221,12 +229,19 @@ fn rate(u: f64, alpha: f64) -> Result<f64> {
     if !positive(u) || !(alpha > 0. && alpha < 1.) {
         return Err("invalid PC calibration");
     }
-    Ok(-alpha.ln() / u)
+    let lambda = -alpha.ln() / u;
+    if !positive(lambda) {
+        return Err("PC rate out of range");
+    }
+    Ok(lambda)
 }
 /// Log density with respect to log precision, P(sd > u) = alpha.
 pub fn pc_precision(log_tau: f64, u: f64, alpha: f64) -> Result<f64> {
+    if !log_tau.is_finite() {
+        return Err("invalid log precision");
+    }
     let l = rate(u, alpha)?;
-    Ok((l / 2.).ln() - log_tau / 2. - l * (-log_tau / 2.).exp())
+    Ok(l.ln() - std::f64::consts::LN_2 - log_tau / 2. - l * (-log_tau / 2.).exp())
 }
 /// Joint log density in log range and log standard deviation, dimension two.
 pub fn pc_matern(
@@ -235,7 +250,26 @@ pub fn pc_matern(
     range_tail: (f64, f64),
     sd_tail: (f64, f64),
 ) -> Result<f64> {
+    if !log_range.is_finite() || !log_sd.is_finite() {
+        return Err("invalid log parameter");
+    }
     let a = rate(1. / range_tail.0, range_tail.1)?;
     let b = rate(sd_tail.0, sd_tail.1)?;
     Ok(a.ln() - log_range - a * (-log_range).exp() + b.ln() + log_sd - b * log_sd.exp())
+}
+
+/// Two-sided PC density on rho with base zero and P(|rho| > u)=alpha.
+pub fn pc_ar1(rho: f64, u: f64, alpha: f64) -> Result<f64> {
+    if !(rho.abs() < 1. && u > 0. && u < 1.) {
+        return Err("invalid correlation");
+    }
+    let distance = |x: f64| (-(-x * x).ln_1p()).sqrt();
+    let lambda = rate(distance(u), alpha)?;
+    let d = distance(rho);
+    let jac = if d == 0. {
+        1.
+    } else {
+        rho.abs() / ((1. - rho * rho) * d)
+    };
+    Ok(lambda.ln() - std::f64::consts::LN_2 - lambda * d + jac.ln())
 }

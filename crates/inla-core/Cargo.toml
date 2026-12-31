@@ -8,3 +8,7 @@ repository = "https://github.com/deluair/inla-rs"
 [dependencies]
 amd = "0.2.2"
 metis-sys = "0.3.2"
+nalgebra = {version="0.33", default-features=false, features=["std"]}
+csv = "1"
+flate2 = "1"
+serde_json = {version="1", features=["float_roundtrip"]}

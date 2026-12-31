@@ -38,7 +38,11 @@ impl Precision {
             if i >= n || j >= n || !v.is_finite() {
                 return Err("invalid precision entry");
             }
-            *cols[i.min(j)].entry(i.max(j)).or_insert(0.) += v;
+            let value = cols[i.min(j)].entry(i.max(j)).or_insert(0.);
+            *value += v;
+            if !value.is_finite() {
+                return Err("precision overflow");
+            }
         }
         Ok(Self {
             cols: cols
@@ -66,55 +70,57 @@ impl Precision {
     }
     pub fn analyze(&self, order: Ordering) -> Result<Analysis> {
         let n = self.dimension();
-        let mut graph = vec![vec![]; n];
-        for (j, c) in self.cols.iter().enumerate() {
-            for &(i, _) in c {
-                if i != j {
-                    graph[i].push(j);
-                    graph[j].push(i)
+        let mut inv: Vec<usize> = (0..n).collect();
+        if !matches!(order, Ordering::Natural) {
+            let mut graph = vec![vec![]; n];
+            for (j, c) in self.cols.iter().enumerate() {
+                for &(i, _) in c {
+                    if i != j {
+                        graph[i].push(j);
+                        graph[j].push(i)
+                    }
                 }
             }
-        }
-        let mut p = vec![0i32];
-        let mut a = Vec::new();
-        for c in graph {
-            a.extend(c.into_iter().map(|i| i as i32));
-            p.push(i32::try_from(a.len()).map_err(|_| "graph too large")?)
-        }
-        let mut inv: Vec<usize> = (0..n).collect();
-        if !a.is_empty() {
-            match order {
-                Ordering::Natural => (),
-                Ordering::Amd => {
-                    inv = amd::order(n as i32, &p, &a, &amd::Control::default())
-                        .map_err(|_| "AMD failed")?
-                        .1
-                        .into_iter()
-                        .map(|x| x as usize)
-                        .collect()
-                }
-                Ordering::Metis => {
-                    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-                    let _guard = LOCK.lock().map_err(|_| "METIS lock")?;
-                    let mut perm = vec![0; n];
-                    let mut ip = vec![0; n];
-                    let null = std::ptr::null_mut();
-                    // Symmetric zero-based CSR, n+1 offsets, two disjoint n-element outputs.
-                    if unsafe {
-                        metis_sys::METIS_NodeND(
-                            &mut (n as i32),
-                            p.as_mut_ptr(),
-                            a.as_mut_ptr(),
-                            null,
-                            null,
-                            perm.as_mut_ptr(),
-                            ip.as_mut_ptr(),
-                        )
-                    } != 1
-                    {
-                        return Err("METIS failed");
+            let mut p = vec![0i32];
+            let mut a = Vec::new();
+            for c in graph {
+                a.extend(c.into_iter().map(|i| i as i32));
+                p.push(i32::try_from(a.len()).map_err(|_| "graph too large")?)
+            }
+            if !a.is_empty() {
+                match order {
+                    Ordering::Natural => (),
+                    Ordering::Amd => {
+                        inv = amd::order(n as i32, &p, &a, &amd::Control::default())
+                            .map_err(|_| "AMD failed")?
+                            .1
+                            .into_iter()
+                            .map(|x| x as usize)
+                            .collect()
                     }
-                    inv = ip.into_iter().map(|x| x as usize).collect();
+                    Ordering::Metis => {
+                        static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+                        let _guard = LOCK.lock().map_err(|_| "METIS lock")?;
+                        let mut perm = vec![0; n];
+                        let mut ip = vec![0; n];
+                        let null = std::ptr::null_mut();
+                        // Symmetric zero-based CSR, n+1 offsets, two disjoint n-element outputs.
+                        if unsafe {
+                            metis_sys::METIS_NodeND(
+                                &mut (n as i32),
+                                p.as_mut_ptr(),
+                                a.as_mut_ptr(),
+                                null,
+                                null,
+                                perm.as_mut_ptr(),
+                                ip.as_mut_ptr(),
+                            )
+                        } != 1
+                        {
+                            return Err("METIS failed");
+                        }
+                        inv = ip.into_iter().map(|x| x as usize).collect();
+                    }
                 }
             }
         }
@@ -181,17 +187,20 @@ pub struct Analysis {
 }
 pub struct Factor<'a> {
     s: &'a Analysis,
-    l: Vec<f64>,
+    pub(crate) l: Vec<f64>,
     corrections: Vec<(Vec<f64>, f64)>,
     logdet: f64,
 }
 impl Analysis {
     pub fn factor(&self, diag: &[f64]) -> Result<Factor<'_>> {
+        self.factor_in(diag, Vec::new())
+    }
+    pub(crate) fn factor_in(&self, diag: &[f64], mut l: Vec<f64>) -> Result<Factor<'_>> {
         let n = self.inv.len();
         if diag.len() != n {
             return Err("diagonal length");
         }
-        let mut l = self.base.clone();
+        l.clone_from(&self.base);
         let p = &self.ptr;
         let r = &self.row;
         for (i, &v) in diag.iter().enumerate() {
@@ -245,6 +254,9 @@ impl Analysis {
             corrections: vec![],
         };
         // Condition the pinned system on orthonormal constraint directions, then remove each pin.
+        if self.constraints.is_empty() {
+            return Ok(f);
+        }
         let mut rhs = vec![0.; n];
         for c in &self.constraints {
             for &(i, a) in &c.terms {
@@ -283,10 +295,17 @@ impl Factor<'_> {
         self.logdet
     }
     pub fn solve(&self, rhs: &[f64]) -> Vec<f64> {
+        let mut out = vec![0.; rhs.len()];
+        self.solve_into(rhs, &mut out, &mut vec![0.; rhs.len()]);
+        out
+    }
+    /// Allocation-free solve. All three vectors must match the factor dimension.
+    pub fn solve_into(&self, rhs: &[f64], out: &mut [f64], x: &mut [f64]) {
         let s = self.s;
         let n = s.inv.len();
         assert_eq!(n, rhs.len());
-        let mut x = vec![0.; n];
+        assert_eq!(n, out.len());
+        assert_eq!(n, x.len());
         for (i, &j) in s.inv.iter().enumerate() {
             x[j] = rhs[i];
         }
@@ -302,14 +321,15 @@ impl Factor<'_> {
             }
             x[j] /= self.l[s.ptr[j]];
         }
-        let mut out: Vec<_> = s.inv.iter().map(|&j| x[j]).collect();
+        for (y, &j) in out.iter_mut().zip(&s.inv) {
+            *y = x[j];
+        }
         for (z, a) in &self.corrections {
             let v = dot(z, rhs) * a;
             for (y, t) in out.iter_mut().zip(z) {
                 *y += v * t;
             }
         }
-        out
     }
     pub fn variances(&self) -> Vec<f64> {
         let s = self.s;
@@ -372,9 +392,15 @@ pub fn chain_variances(diag: &mut [f64], sub: &mut [f64]) -> Result<()> {
     }
     let (last, head) = diag.split_last_mut().unwrap();
     let mut v = 1. / d;
+    if !v.is_finite() {
+        return Err("variance overflow");
+    }
     *last = v;
     for (x, &a) in head.iter_mut().zip(sub.iter()).rev() {
         v = 1. / *x + a * a * v;
+        if !v.is_finite() {
+            return Err("variance overflow");
+        }
         *x = v;
     }
     Ok(())

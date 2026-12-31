@@ -1,63 +1,209 @@
 {
-  "utc": "2026-12-31T01:53:12.114772+00:00",
-  "host": "macOS-27.3.1-arm64-arm-64bit-Mach-O",
-  "cpu": "Apple M5 Max",
-  "rust": "rustc 1.98.1 (48a229cea 2026-09-01)",
-  "clang": "Apple clang version 21.0.0 (clang-2100.3.34.2)",
-  "flags": "-O3 -ffp-contract=off",
-  "python": "3.13.18",
-  "numpy": "2.6.0",
-  "scipy": "1.18.1",
-  "kernel": "tridiagonal LDL and selected inverse",
-  "n": 100000,
-  "warmup": 3,
-  "samples_ns": {
-    "rust": [
-      487000,
-      486375,
-      498000,
-      486250,
-      486250,
-      506375,
-      486292,
-      488916,
-      488958
+  "mixed_likelihood_max_abs_errors": {
+    "natural": 1.6653345369377348e-16,
+    "amd": 1.3877787807814457e-16,
+    "metis": 2.220446049250313e-16
+  },
+  "regression": {
+    "statsmodels": "0.15.0",
+    "max_abs_errors": {
+      "classical": 6.661338147750939e-16,
+      "hc0": 6.661338147750939e-16,
+      "hc1": 6.661338147750939e-16,
+      "hc2": 6.661338147750939e-16,
+      "hc3": 6.661338147750939e-16,
+      "hac": 6.661338147750939e-16,
+      "crv1": 6.661338147750939e-16,
+      "alias": 4.996003610813204e-16,
+      "crv2": 1.942890293094024e-16,
+      "crv3": 8.326672684688674e-17
+    }
+  },
+  "banks_sv": {
+    "fixed_tau_max_abs_errors": [
+      2.744471316873387e-13,
+      1.712519015484304e-14
     ],
-    "clang": [
-      486000,
-      486000,
-      486000,
-      487000,
-      486000,
-      486000,
-      486000,
-      486000,
-      486000
-    ],
-    "scipy": [
-      1290500,
-      1280667,
-      1388083,
-      1283708,
-      1270750,
-      1371167,
-      1278625,
-      1277500,
-      1380625
-    ]
+    "grid_nodes": 513,
+    "posterior_mean_tau": 0.9184988303338582,
+    "endpoint_ratio": 0.0,
+    "peak_date": 20080929,
+    "peak_mean_log_variance": 3.9951068656367097,
+    "peak_geometric_sd_pct": 7.371000373055187
   },
-  "median_ns": {
-    "rust": 487000,
-    "clang": 486000,
-    "scipy": 1283708
+  "utc": "2026-12-31T05:41:11.006015+00:00",
+  "host": "macOS-27.3.1-arm64-arm-64bit",
+  "cpu": "Apple M4",
+  "logical_cpus": 10,
+  "versions": {
+    "rust": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+    "clang": "Apple clang version 21.0.0 (clang-2100.5.3.3)",
+    "python": "3.12.13",
+    "numpy": "2.6.0",
+    "scipy": "1.18.1",
+    "r": "R version 4.6.2 (2026-10-29)"
   },
-  "checksum": {
-    "rust": 99373.93518684748,
-    "clang": 99373.93518684748,
-    "scipy": 99373.93518684748
+  "rustflags": "-C target-cpu=native",
+  "clangflags": "-O3 -mcpu=native -ffp-contract=off",
+  "sha256": {
+    "ff49_daily_2000_2026.csv.gz": "7669d89f280866be3adf11494b3d513ef830010a17d441eb26cf6433fa458817",
+    "ff49_daily_2000_2026.csv": "b33bf9a4eca813beae2462d85c132370d05588fb1cd495fec8c0e0e8a5021951"
   },
-  "speedup": {
-    "clang": 0.997946611909651,
-    "scipy": 2.6359507186858315
-  }
+  "series": 49,
+  "dates": 6748,
+  "observations": 330652,
+  "warmups": 3,
+  "native_workers": 4,
+  "kernel": "AR1 posterior solve and selected inverse",
+  "rho": 0.95,
+  "precision": 25.0,
+  "output_order": [
+    "posterior mean",
+    "posterior variance"
+  ],
+  "engines": {
+    "rust": {
+      "samples_ns": [
+        81958,
+        84500,
+        84458,
+        86292,
+        84792,
+        85458,
+        85084,
+        84583,
+        84750
+      ],
+      "median_ms": 0.08475,
+      "speedup": 1.0,
+      "checksums": [
+        7087.671283699021,
+        9596.315034211953
+      ],
+      "checksum_errors": [
+        0.0,
+        0.0
+      ],
+      "max_abs_errors": [
+        0.0,
+        0.0
+      ]
+    },
+    "clang": {
+      "samples_ns": [
+        175000,
+        154000,
+        183000,
+        156000,
+        149000,
+        155000,
+        155000,
+        155000,
+        152000
+      ],
+      "median_ms": 0.155,
+      "speedup": 1.8289085545722714,
+      "checksums": [
+        7087.671283699021,
+        9596.315034211953
+      ],
+      "checksum_errors": [
+        0.0,
+        0.0
+      ],
+      "max_abs_errors": [
+        0.0,
+        0.0
+      ]
+    },
+    "scipy": {
+      "samples_ns": [
+        5995792,
+        5474334,
+        5115000,
+        4904458,
+        5208458,
+        5262792,
+        5507416,
+        5310375,
+        4850250
+      ],
+      "median_ms": 5.262792,
+      "speedup": 62.0978407079646,
+      "checksums": [
+        7087.671283698961,
+        9596.315034211908
+      ],
+      "checksum_errors": [
+        6.002665031701326e-11,
+        4.547473508864641e-11
+      ],
+      "max_abs_errors": [
+        9.880984919163893e-15,
+        5.342948306008566e-16
+      ]
+    },
+    "r": {
+      "samples_ns": [
+        22261143,
+        22291899,
+        22184134,
+        22840023,
+        23181915,
+        29172182,
+        22713900,
+        22675037,
+        22651196
+      ],
+      "median_ms": 22.675037,
+      "speedup": 267.55205899705015,
+      "checksums": [
+        7087.671283699021,
+        9596.315034211953
+      ],
+      "checksum_errors": [
+        0.0,
+        0.0
+      ],
+      "max_abs_errors": [
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "empirical": [
+    {
+      "industry": "Banks",
+      "date": 20090120,
+      "return_pct": -16.96,
+      "mean_pct": -0.27652654024148876,
+      "sd_pct": 0.1888665063972886,
+      "avg_pct": 0.04395524599881445
+    },
+    {
+      "industry": "Oil",
+      "date": 20200309,
+      "return_pct": -19.89,
+      "mean_pct": -0.3203527381099601,
+      "sd_pct": 0.18857314851220514,
+      "avg_pct": 0.05299792531120332
+    },
+    {
+      "industry": "Softw",
+      "date": 20200316,
+      "return_pct": -12.959999999999999,
+      "mean_pct": 0.16415801462968949,
+      "sd_pct": 0.1876499255406611,
+      "avg_pct": 0.04099436870183759
+    },
+    {
+      "industry": "Food",
+      "date": 20200312,
+      "return_pct": -8.74,
+      "mean_pct": -0.04474654111810402,
+      "sd_pct": 0.1838689818592637,
+      "avg_pct": 0.03151007705986959
+    }
+  ],
+  "memory_bytes": 17179869184
 }

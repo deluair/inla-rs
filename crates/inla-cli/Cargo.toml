@@ -7,3 +7,5 @@ repository = "https://github.com/deluair/inla-rs"
 
 [dependencies]
 inla-core = {path="../inla-core"}
+serde_json = "1"
+csv = "1"
